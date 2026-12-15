@@ -31,6 +31,16 @@ class OrderProposalData(StrictResponse):
     deadline: date | None = None
 
 
+class OrderProposalInput(StrictResponse):
+    order_number: Annotated[str, StringConstraints(min_length=1, max_length=80)] | None = Field(
+        default=None,
+        alias="orderNumber",
+    )
+    product: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+    quantity: int = Field(strict=True, gt=0, le=9_007_199_254_740_991)
+    deadline: date | None = None
+
+
 class OrderAuditChangeResponse(StrictResponse):
     field: str
     before: Any = None
@@ -99,6 +109,9 @@ class BackendProposalResponse(StrictResponse):
         default=None,
         alias="orderId",
     )
+    generated_order_id: Annotated[str, StringConstraints(pattern=r"^[0-9a-fA-F]{24}$")] = Field(
+        alias="generatedOrderId",
+    )
 
 
 class OrderAgentResponse(StrictResponse):
@@ -116,6 +129,7 @@ class OrderAgentResponse(StrictResponse):
     operation_performed: bool | None
     order_created: bool | None
     proposal_id: str | None = None
+    generated_order_id: Annotated[str, StringConstraints(pattern=r"^[0-9a-fA-F]{24}$")] | None = None
     proposal: OrderProposalData | None = None
     order: BackendOrderResponse | None = None
     missing_information: list[str] = Field(default_factory=list)

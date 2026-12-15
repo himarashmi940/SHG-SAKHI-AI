@@ -20,7 +20,7 @@ from app.schemas.responses import (
     CostPricingProposalData,
     CostPricingProposalHistoryResponse,
     MemberSettlementProposalData,
-    OrderProposalData,
+    OrderProposalInput,
     QualityInspectionData,
     QualityInspectionListResponse,
 )
@@ -178,7 +178,7 @@ class BackendClient:
         session_cookie: str,
         *,
         trace_id: UUID,
-        proposal: OrderProposalData,
+        proposal: OrderProposalInput,
     ) -> BackendProposalResponse:
         body = proposal.model_dump(mode="json", by_alias=True, exclude_none=True)
         body["traceId"] = str(trace_id)
@@ -196,7 +196,15 @@ class BackendClient:
             if result.state != "pending" or result.trace_id != trace_id:
                 raise BackendProtocolError
             if (
-                result.order.order_number != proposal.order_number
+                (
+                    proposal.order_number is not None
+                    and result.order.order_number != proposal.order_number
+                )
+                or (
+                    proposal.order_number is None
+                    and result.order.order_number != result.generated_order_id
+                )
+                or result.order_id is not None
                 or result.order.product != proposal.product
                 or result.order.quantity != proposal.quantity
             ):

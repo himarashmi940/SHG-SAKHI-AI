@@ -49,6 +49,7 @@ export function serializeOrder(order, { includeAudit = false } = {}) {
 export async function createOrderRecord({
   shgId,
   actorId,
+  orderId,
   orderNumber,
   product,
   quantity,
@@ -60,6 +61,7 @@ export async function createOrderRecord({
   }
 
   const orderData = {
+    ...(orderId ? { _id: orderId } : {}),
     shgId,
     orderNumber,
     product,

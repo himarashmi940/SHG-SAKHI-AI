@@ -118,7 +118,7 @@ export default function AiOrderAssistant() {
             maxLength={2000}
             value={requirements}
             onChange={(event) => setRequirements(event.target.value)}
-            placeholder="Describe the requested product, quantity, and delivery date if known."
+            placeholder="Describe the product, total quantity, and required delivery date in your own words."
           />
           <small>
             Only details stated in your description can be proposed. Avoid personal or financial details; this text is sent to the configured AI service.
@@ -164,7 +164,10 @@ export default function AiOrderAssistant() {
             </span>
           </div>
           <dl className="proposal-details">
-            <div><dt>Order number</dt><dd>{proposal.orderNumber}</dd></div>
+            {proposal.orderNumber !== response.generated_order_id && (
+              <div><dt>Customer order number</dt><dd>{proposal.orderNumber}</dd></div>
+            )}
+            <div><dt>Generated order ID</dt><dd>{response.generated_order_id}</dd></div>
             <div><dt>Product</dt><dd>{proposal.product}</dd></div>
             <div><dt>Quantity</dt><dd>{proposal.quantity.toLocaleString()}</dd></div>
             <div><dt>Deadline</dt><dd>{proposal.deadline ? new Date(`${proposal.deadline}T00:00:00`).toLocaleDateString() : 'Not specified'}</dd></div>

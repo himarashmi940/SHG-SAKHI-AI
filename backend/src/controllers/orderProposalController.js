@@ -16,6 +16,7 @@ function serializeProposal(proposal) {
     id: proposal._id.toString(),
     traceId: proposal.traceId,
     state: proposal.state,
+    generatedOrderId: (proposal.generatedOrderId ?? proposal._id).toString(),
     order: {
       orderNumber: proposal.order.orderNumber,
       product: proposal.order.product,
@@ -70,7 +71,9 @@ function parseProposalBody(body) {
   }
 
   const order = {
-    orderNumber: requiredString(body.orderNumber, 'Order number', { max: 80 }),
+    orderNumber: body.orderNumber === undefined || body.orderNumber === null
+      ? null
+      : requiredString(body.orderNumber, 'Order number', { max: 80 }),
     product: requiredString(body.product, 'Product', { max: 200 }),
     quantity: boundedInteger(body.quantity, 'Quantity', {
       min: 1,
@@ -85,7 +88,7 @@ function parseProposalBody(body) {
 function sameProposalData(existing, order) {
   const existingDeadline = existing.order.deadline ? new Date(existing.order.deadline).getTime() : null
   const newDeadline = order.deadline ? order.deadline.getTime() : null
-  return existing.order.orderNumber === order.orderNumber
+  return (order.orderNumber === null || existing.order.orderNumber === order.orderNumber)
     && existing.order.product === order.product
     && existing.order.quantity === order.quantity
     && existingDeadline === newDeadline
@@ -112,11 +115,18 @@ export async function createOrderProposal(req, res, next) {
       return res.status(200).json({ proposal: serializeProposal(existing) })
     }
 
+    const generatedOrderId = new mongoose.Types.ObjectId()
+    const proposalOrder = {
+      ...order,
+      orderNumber: order.orderNumber ?? generatedOrderId.toString(),
+    }
+
     let proposal
     try {
       proposal = await OrderProposal.create({
         ...ownerFilter,
-        order,
+        generatedOrderId,
+        order: proposalOrder,
         state: 'pending',
         expiresAt: new Date(Date.now() + proposalTtlMs),
       })
@@ -187,6 +197,7 @@ async function persistApprovedOrder(req, proposal) {
       order = await createOrderRecord({
         shgId: proposal.shgId,
         actorId: req.user._id,
+        orderId: proposal.generatedOrderId ?? proposal._id,
         sourceProposalId: proposal._id,
         ...proposal.order,
       })

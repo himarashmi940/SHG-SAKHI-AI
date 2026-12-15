@@ -130,6 +130,10 @@ test('proposal creation is durable, tenant-scoped and does not create an order',
   assert.equal(response.body.proposal.state, 'pending')
   assert.equal(response.body.proposal.traceId, payload.traceId)
   assert.equal(response.body.proposal.order.orderNumber, payload.orderNumber)
+  assert.equal(
+    response.body.proposal.generatedOrderId,
+    (await OrderProposal.findById(response.body.proposal.id).lean()).generatedOrderId.toString(),
+  )
   assert.equal(await Order.countDocuments({}), 0)
 
   const stored = await OrderProposal.findById(response.body.proposal.id).lean()
@@ -140,6 +144,39 @@ test('proposal creation is durable, tenant-scoped and does not create an order',
     .get(`/api/order-proposals/${stored._id}`)
     .expect(200)
   assert.equal(read.body.proposal.state, 'pending')
+})
+
+test('missing order numbers get unique backend IDs reused only after explicit approval', async () => {
+  const firstPayload = proposalInput()
+  const secondPayload = proposalInput()
+  delete firstPayload.orderNumber
+  delete secondPayload.orderNumber
+
+  const first = await createProposal(leaderAgent, firstPayload)
+  const second = await createProposal(leaderAgent, secondPayload)
+  assert.equal(first.response.status, 201)
+  assert.equal(second.response.status, 201)
+
+  const firstGeneratedId = first.response.body.proposal.generatedOrderId
+  const secondGeneratedId = second.response.body.proposal.generatedOrderId
+  assert.match(firstGeneratedId, /^[0-9a-f]{24}$/)
+  assert.match(secondGeneratedId, /^[0-9a-f]{24}$/)
+  assert.notEqual(firstGeneratedId, secondGeneratedId)
+  assert.equal(first.response.body.proposal.order.orderNumber, firstGeneratedId)
+  assert.equal(second.response.body.proposal.order.orderNumber, secondGeneratedId)
+  assert.equal(await Order.countDocuments({}), 0)
+
+  const retry = await createProposal(leaderAgent, firstPayload)
+  assert.equal(retry.response.status, 200)
+  assert.equal(retry.response.body.proposal.generatedOrderId, firstGeneratedId)
+
+  const approved = await leaderAgent
+    .post(`/api/order-proposals/${first.response.body.proposal.id}/approve`)
+    .set('Origin', origin)
+    .send({})
+    .expect(201)
+  assert.equal(approved.body.order.id, firstGeneratedId)
+  assert.equal(await Order.countDocuments({}), 1)
 })
 
 test('proposal creation validates fields and rejects tenant or approval claims', async () => {

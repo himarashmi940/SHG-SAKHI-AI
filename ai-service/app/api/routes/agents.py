@@ -31,6 +31,7 @@ from app.schemas.responses import (
     MemberSettlementProposalData,
     OrderAgentResponse,
     OrderProposalData,
+    OrderProposalInput,
     PaymentSettlementAgentResponse,
     QualityInspectionAgentResponse,
     QualityInspectionData,
@@ -125,6 +126,7 @@ def _make_agent_response(
     order_created: bool | None,
     message: str,
     proposal_id: str | None = None,
+    generated_order_id: str | None = None,
     proposal: OrderProposalData | None = None,
     order: BackendOrderResponse | None = None,
     missing_information: list[str] | None = None,
@@ -139,6 +141,7 @@ def _make_agent_response(
         order_created=order_created,
         message=message,
         proposal_id=proposal_id,
+        generated_order_id=generated_order_id,
         proposal=proposal,
         order=order,
         missing_information=missing_information or [],
@@ -789,7 +792,7 @@ async def run_agent(
             detail={"code": "AGENT_EXECUTION_INVALID", "message": "The order agent returned an invalid execution state."},
         )
 
-    proposal = OrderProposalData.model_validate(output["proposal"])
+    proposal = OrderProposalInput.model_validate(output["proposal"])
     try:
         stored_proposal = await backend.create_order_proposal(
             _session_cookie(http_request),
@@ -824,6 +827,7 @@ async def run_agent(
         order_created=False,
         message="The order proposal is saved and awaiting explicit leader approval. No order has been created.",
         proposal_id=stored_proposal.id,
+        generated_order_id=stored_proposal.generated_order_id,
         proposal=_proposal_order(stored_proposal),
     )
 
@@ -898,6 +902,7 @@ async def approve_order_proposal(
         order_created=True,
         message="The backend confirmed that the approved order was created.",
         proposal_id=proposal.id,
+        generated_order_id=proposal.generated_order_id,
         proposal=_proposal_order(proposal),
         order=order,
     )
@@ -926,6 +931,7 @@ async def _reconcile_uncertain_approval(
                 order_created=True,
                 message="The backend confirmed the order while reconciling the approval request.",
                 proposal_id=proposal.id,
+                generated_order_id=proposal.generated_order_id,
                 proposal=_proposal_order(proposal),
                 order=order,
             )
@@ -1021,6 +1027,7 @@ async def get_order_proposal_status(
             order_created=True,
             message="The backend confirms that this proposal created an order.",
             proposal_id=proposal.id,
+            generated_order_id=proposal.generated_order_id,
             proposal=_proposal_order(proposal),
             order=order,
         )
@@ -1032,6 +1039,7 @@ async def get_order_proposal_status(
             order_created=False,
             message="This proposal has expired and cannot be approved.",
             proposal_id=proposal.id,
+            generated_order_id=proposal.generated_order_id,
             proposal=_proposal_order(proposal),
         )
     if proposal.state in {"approving", "failed"}:
@@ -1047,6 +1055,7 @@ async def get_order_proposal_status(
             order_created=None,
             message="Approval has started, but the backend has not confirmed the final order state.",
             proposal_id=proposal.id,
+            generated_order_id=proposal.generated_order_id,
             proposal=_proposal_order(proposal),
         )
     return _make_agent_response(
@@ -1056,6 +1065,7 @@ async def get_order_proposal_status(
         order_created=False,
         message="This proposal is still awaiting explicit leader approval.",
         proposal_id=proposal.id,
+        generated_order_id=proposal.generated_order_id,
         proposal=_proposal_order(proposal),
     )
 
